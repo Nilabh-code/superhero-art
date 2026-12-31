@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iron Man × Doom</title>
+<script>
+  /* set the theme before first paint so there is no flash */
+  try {
+    var t = localStorage.getItem("hero-theme");
+    document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
+</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #000;
+  }
+
+  /* ---------- backdrops ---------- */
+  /* real <img> elements (not CSS background-image) so fx's page capture
+     can inline them — the capture only rasterises <img> sources, not CSS urls */
+  .bg {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+  }
+  /* the theme attribute drives which backdrop is visible. this is what makes
+     fx's two-theme capture (light vs dark) actually differ */
+  html[data-theme="light"] #bgLight { opacity: 1; }
+  html[data-theme="dark"]  #bgDark  { opacity: 1; }
+
+  /* subtle scrim so the card reads on any backdrop */
+  .scrim {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: radial-gradient(ellipse at center,
+      rgba(0,0,0,.28) 0%, rgba(0,0,0,.10) 45%, rgba(0,0,0,0) 75%);
+  }
+
+  /* ---------- content card ---------- */
+  /* position:absolute (not fixed): fx venom refuses to "eat" anything that
+     lives inside a fixed container, and the card is what it grabs on to */
+  .card {
+    position: absolute; z-index: 6;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(640px, 90vw);
+    border-radius: 26px;
+    padding: 52px 56px;
+    backdrop-filter: blur(16px) saturate(1.25);
+    -webkit-backdrop-filter: blur(16px) saturate(1.25);
+    transition: background .6s ease, color .6s ease, border-color .6s ease, box-shadow .6s ease;
+  }
+  html[data-theme="light"] .card {
+    background: rgba(255,255,255,.52);
+    border: 1px solid rgba(20,20,20,.14);
+    color: #16181d;
+    box-shadow: 0 24px 70px rgba(0,0,0,.18);
+  }
+  html[data-theme="dark"] .card {
+    background: rgba(8,12,9,.55);
+    border: 1px solid rgba(122,255,148,.20);
+    color: #e9f6ea;
+    box-shadow: 0 24px 70px rgba(0,0,0,.65);
+  }
+  .card .overline {
+    font-size: 12px; letter-spacing: .34em; font-weight: 700;
+    text-transform: uppercase; opacity: .65; margin-bottom: 18px;
+  }
+  .card h1 {
+    margin: 0 0 18px; font-size: clamp(34px, 5vw, 54px);
+    line-height: 1.04; font-weight: 800; letter-spacing: -.01em;
+  }
+  html[data-theme="light"] .card h1 span { color: #c8371e; }
+  html[data-theme="dark"]  .card h1 span { color: #58d868; }
+  .card p {
+    margin: 0 0 30px; font-size: 16.5px; line-height: 1.65; opacity: .85;
+  }
+  .card .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .card .btn {
+    border: none; cursor: pointer; border-radius: 12px;
+    padding: 13px 22px; font-size: 14px; font-weight: 700;
+    letter-spacing: .04em; transition: transform .15s ease, filter .15s ease;
+  }
+  .card .btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .card .btn:active { transform: translateY(0); }
+  .btn-gold  { background: linear-gradient(135deg,#f5b52e,#e07b1f); color:#241300; box-shadow: 0 8px 22px rgba(224,123,31,.4); }
+  .btn-doom  { background: linear-gradient(135deg,#1d4d2a,#0d2415); color:#9dffb0; box-shadow: 0 8px 22px rgba(20,80,40,.5); border:1px solid rgba(122,255,148,.35); }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    position: fixed; z-index: 7; top: 22px; right: 26px;
+    display: flex; gap: 10px; align-items: center;
+  }
+  .toggle {
+    display: flex; border-radius: 999px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.25);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    background: rgba(0,0,0,.35);
+  }
+  .toggle button {
+    border: none; cursor: pointer; padding: 10px 18px;
+    font-size: 12px; font-weight: 800; letter-spacing: .14em;
+    background: transparent; color: rgba(255,255,255,.55);
+    transition: all .25s ease;
+  }
+  html[data-theme="light"] #toggle button[data-set="light"] { background: linear-gradient(135deg,#f5b52e,#e07b1f); color: #241300; }
+  html[data-theme="dark"]  #toggle button[data-set="dark"]  { background: linear-gradient(135deg,#1d4d2a,#0d2415); color: #9dffb0; }
+
+  .snd {
+    border: 1px solid rgba(255,255,255,.25); cursor: pointer;
+    border-radius: 999px; padding: 10px 16px; font-size: 12px; font-weight: 700;
+    letter-spacing: .08em; color: rgba(255,255,255,.8);
+    background: rgba(0,0,0,.35);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: all .25s ease;
+  }
+  .snd.live { color: #9dffb0; border-color: rgba(122,255,148,.5); }
+
+  .nowplaying {
+    position: fixed; z-index: 7; left: 26px; bottom: 22px;
+    font-size: 12.5px; letter-spacing: .06em;
+    color: rgba(255,255,255,.75);
+    background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.15);
+    padding: 8px 14px; border-radius: 999px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    opacity: 0; transition: opacity .5s ease; pointer-events: none;
+  }
+  .nowplaying.show { opacity: 1; }
+
+  .hint {
+    position: fixed; z-index: 7; bottom: 22px; right: 26px;
+    font-size: 11.5px; color: rgba(255,255,255,.45);
+    letter-spacing: .05em; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+  <img class="bg" id="bgLight" src="bg-light.jpg" alt="">
+  <img class="bg" id="bgDark" src="bg-dark.jpg" alt="">
+  <div class="scrim"></div>
+
+  <main class="card" id="card">
+    <div class="overline">Two worlds · one screen</div>
+    <h1>Pick your <span>side</span>.</h1>
+    <p>This translucent stage is yours — drop whatever content you want in here.
+       The backdrop, the soundtrack, and the chaos around it all shift with the theme.</p>
+    <div class="row">
+      <button class="btn btn-gold" data-goto="light">⚡ Iron Man</button>
+      <button class="btn btn-doom" data-goto="dark">☠ Doom</button>
+    </div>
+  </main>
+
+  <div class="hud">
+    <div class="toggle" id="toggle">
+      <button data-set="light">IRON MAN</button>
+      <button data-set="dark">DOOM</button>
+    </div>
+    <button class="snd" id="snd">♫ off</button>
+  </div>
+
+  <div class="nowplaying" id="np"></div>
+  <div class="hint">L / D to switch · M for music</div>
+
+  <audio id="aLight" loop preload="auto" src="theme-ironman.mp3"></audio>
+  <audio id="aDark"  loop preload="auto" src="theme-doom.mp3"></audio>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (s) => document.querySelector(s);
+  const np = $("#np"), sndBtn = $("#snd");
+
+  const SONGS = {
+    light: { el: $("#aLight"), label: "♫ Black Sabbath — Iron Man" },
+    dark:  { el: $("#aDark"),  label: "♫ DOOM (1993) — At Doom's Gate" },
+  };
+
+  let soundOn = false;
+
+  /* ---------- music ---------- */
+
+  function fadeVol(el, to, dur) {
+    const from = el.volume, t0 = performance.now();
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      el.volume = from + (to - from) * p;
+      if (p < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+
+  function startMusic(t) {
+    const s = SONGS[t];
+    s.el.volume = 0;
+    s.el.currentTime = 0;
+    s.el.play().catch(() => {});
+    fadeVol(s.el, 0.35, 1200);
+    np.textContent = s.label;
+  }
+
+  function stopMusic() {
+    for (const t of ["light", "dark"]) {
+      const s = SONGS[t];
+      if (!s.el.paused) { fadeVol(s.el, 0, 500); setTimeout(() => s.el.pause(), 550); }
+    }
+    np.classList.remove("show");
+  }
+
+  function crossfadeMusic(from, to) {
+    if (!soundOn) return;
+    const a = SONGS[from].el, b = SONGS[to].el;
+    fadeVol(a, 0, 900);
+    setTimeout(() => { a.pause(); }, 950);
+    b.volume = 0; b.currentTime = 0;
+    b.play().catch(() => {});
+    fadeVol(b, 0.35, 1300);
+    np.textContent = SONGS[to].label;
+  }
+
+  sndBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    sndBtn.classList.toggle("live", soundOn);
+    sndBtn.textContent = soundOn ? "♫ on" : "♫ off";
+    if (soundOn) { np.classList.add("show"); startMusic(currentTheme()); }
+    else { stopMusic(); }
+  });
+
+  /* ---------- theme ---------- */
+
+  const currentTheme = () =>
+    document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+
+  // the data-theme attribute on <html> drives every visual (backdrops, card,
+  // toggle) through CSS — so flipping it is all the page needs
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    try { localStorage.setItem("hero-theme", t); } catch {}
+    if (soundOn) np.textContent = SONGS[t].label;
+  }
+
+  let fx = null; // fx switch instance (venom), null until it loads
+
+  function setTheme(target, fromButton) {
+    if (target === currentTheme()) return;
+    const prev = currentTheme();
+    if (fx) {
+      // venom plays; its flip() callback lands the theme + music at the end
+      fx.play(undefined, fromButton || null);
+    } else {
+      // fx not loaded yet / no WebGL2 / reduced motion: switch instantly
+      applyTheme(target);
+      crossfadeMusic(prev, target);
+    }
+  }
+
+  // fx calls this once the goo has finished and the page is hidden
+  function onFlip(dark) {
+    const target = dark ? "dark" : "light";
+    const prev = currentTheme();
+    applyTheme(target);
+    crossfadeMusic(prev, target);
+  }
+
+  /* ---------- controls ---------- */
+
+  document.querySelectorAll("[data-set], [data-goto]").forEach(b => {
+    b.addEventListener("click", () => setTheme(b.dataset.set || b.dataset.goto, b));
+  });
+
+  addEventListener("keydown", (e) => {
+    if (e.key === "l" || e.key === "L") setTheme("light", null);
+    if (e.key === "d" || e.key === "D") setTheme("dark", null);
+    if (e.key === "m" || e.key === "M") sndBtn.click();
+  });
+
+  /* ---------- fx (venom) ---------- */
+
+  (async () => {
+    try {
+      const [idx, ven] = await Promise.all([
+        import("./fx/index.js"),
+        import("./fx/venom.js"),
+      ]);
+      const venom = ven.default || ven.venom;
+      // button=null: we drive play() ourselves (the site has explicit light/dark
+      // buttons, not a single toggle), so fx must not auto-bind a click
+      fx = idx.themeSwitch(null, {
+        effect: venom,
+        attribute: "data-theme",
+        flip: onFlip,
+      });
+      // exposed for headless testing (harmless in prod): lets a harness force the
+      // idle warm-up instead of waiting on requestIdleCallback
+      window.__dbg = window.__dbg || {};
+      window.__dbg.fx = fx;
+      window.__dbg.venom = venom;
+
+      // fx captures its two-theme snapshots lazily (soon()->ready()) and
+      // bails while the tab is hidden. Pre-heat on load and on every return to
+      // visibility so the goo always has its captures ready before the first click.
+      const preheat = () => { try { venom.preheat(); } catch (e) {} };
+      setTimeout(preheat, 300);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) preheat(); });
+    } catch (e) {
+      console.warn("[venom] fx unavailable — using instant theme switch", e);
+    }
+  })();
+
+  /* ---------- debug handle (harmless in prod) ---------- */
+  window.__dbg = {
+    getTheme: currentTheme,
+    trigger: (t) => setTheme(t, null),
+    hasFx: () => !!fx,
+  };
+})();
+</script>
+</body>
+</html>
