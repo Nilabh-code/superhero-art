@@ -55,6 +55,18 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
+    # Cache policy: code/HTML must always be fresh (the site is under active
+    # development and stale modules once hid a whole scene update); vendored
+    # libs, models and audio are stable — cache them for a week. If a stable
+    # asset ever changes, rename it or bump a query string.
+    def end_headers(self):
+        path = self.path.split("?")[0]
+        if path.startswith(("/lib/", "/models/", "/music/")):
+            self.send_header("Cache-Control", "public, max-age=604800")
+        else:
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
 
 if __name__ == "__main__":
     with http.server.ThreadingHTTPServer(("127.0.0.1", PORT), RangeHandler) as httpd:

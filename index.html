@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#e9dcbe">
 <title>Iron Man × Doom</title>
-<link rel="modulepreload" href="./scenes.js">
-<link rel="modulepreload" href="./lib/three.module.js">
-<link rel="modulepreload" href="./lib/three.core.js">
 <script>
   /* set the theme before first paint so there is no flash */
   var heroPaint = function (t) {
@@ -27,9 +24,8 @@
   }
 
   /* ---------- backdrops ---------- */
-  /* live 3D scenes on fixed canvases (scenes.js). fx's capture swaps canvases
-     for <img> snapshots carrying the className, so the per-theme gating must
-     be CLASS-based to keep hiding the inactive scene inside the capture */
+  /* real <img> elements (not CSS background-image) so fx's page capture
+     can inline them — the capture only rasterises <img> sources, not CSS urls */
   .bg {
     position: fixed; inset: 0;
     width: 100%; height: 100%;
@@ -37,10 +33,11 @@
     opacity: 0;
     pointer-events: none;
     user-select: none;
-    z-index: 0;
   }
-  html[data-theme="light"] .bgLight { opacity: 1; }
-  html[data-theme="dark"]  .bgDark  { opacity: 1; }
+  /* the theme attribute drives which backdrop is visible. this is what makes
+     fx's two-theme capture (light vs dark) actually differ */
+  html[data-theme="light"] #bgLight { opacity: 1; }
+  html[data-theme="dark"]  #bgDark  { opacity: 1; }
 
   /* subtle scrim so the card reads on any backdrop */
   .scrim {
@@ -180,8 +177,8 @@
 </head>
 <body>
 
-  <canvas class="bg bgLight" id="sceneLight"></canvas>
-  <canvas class="bg bgDark" id="sceneDark"></canvas>
+  <img class="bg" id="bgLight" src="bg-light.jpg" alt="">
+  <img class="bg" id="bgDark" src="bg-dark.jpg" alt="">
   <div class="scrim"></div>
   <canvas id="fxParticles" data-fx aria-hidden="true"></canvas>
 
@@ -378,29 +375,6 @@
       document.addEventListener("visibilitychange", () => { if (!document.hidden) preheat(); });
     } catch (e) {
       console.warn("[venom] fx unavailable — using instant theme switch", e);
-    }
-  })();
-
-  /* ---------- 3D scenes (fall back to still images if WebGL fails) ---------- */
-  (async () => {
-    try {
-      const { startScenes } = await import("./scenes.js");
-      startScenes(currentTheme);
-      window.__dbg = window.__dbg || {};
-      window.__dbg.scenes = true;
-    } catch (e) {
-      console.warn("[scenes] 3D unavailable — falling back to stills", e);
-      for (const id of ["sceneLight", "sceneDark"]) {
-        const c = document.getElementById(id);
-        if (c) c.remove();
-      }
-      for (const [cls, src] of [["bgLight", "bg-light.jpg"], ["bgDark", "bg-dark.jpg"]]) {
-        const img = document.createElement("img");
-        img.className = "bg " + cls;
-        img.src = src;
-        img.alt = "";
-        document.body.prepend(img);
-      }
     }
   })();
 
